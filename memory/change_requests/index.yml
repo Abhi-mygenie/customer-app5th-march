@@ -3447,3 +3447,41 @@
   notes: >
     Owner screenshot showed Transferred Orders (2) ₹198, Grand Total ₹1598.00 + APS —
     confirmed correct. Card and bill row conditions both guarded independently.
+
+- id: INV-2026-11-30-001
+  type: INV
+  title: 'APS mask lost on two navigation paths — edit-order placement (ReviewOrder) + View Bill (MenuItems)'
+  status: CLOSED
+  status_note: >
+    Investigation complete 2026-11-30 (Role 6). Root cause confirmed HIGH confidence.
+    Both gaps are in navigate state: (1) ReviewOrder.jsx apsPassFoodIds reads cartItems
+    only — in edit mode the existing APS item is in previousOrderItems, not cart →
+    apsItemFoodIds:[] passed → mask disabled. (2) MenuItems.jsx View Bill handler passes
+    only orderId — sole call site in codebase without apsItemFoodIds.
+    Led directly to BUG-2026-11-26-001-P6 (Planning + Implementation same session).
+  priority: P1
+  risk: HIGH
+  owner_action: none — led to BUG-2026-11-26-001-P6 implementation
+  blocked_on: []
+  sprint: null
+  files: >
+    frontend/src/pages/ReviewOrder.jsx ·
+    frontend/src/pages/MenuItems.jsx ·
+    frontend/src/pages/OrderSuccess.jsx ·
+    frontend/src/pages/LandingPage.jsx ·
+    frontend/src/context/CartContext.js ·
+    frontend/src/utils/apsUtils.js ·
+    frontend/src/api/transformers/orderTransformer.ts
+  artefacts: INVESTIGATION_REPORT
+  registered: '2026-11-30'
+  last_updated: '2026-11-30'
+  related:
+  - BUG-2026-11-26-001
+  code_markers: false
+  money_path: false
+  closed: '2026-11-30'
+  notes: >
+    apsSuccessFoodIds in OrderSuccess is the SOLE APS masking mechanism. It is populated
+    from navigate state apsItemFoodIds. Any path that navigates without it disables the
+    mask. LandingPage.jsx (RC-1 pattern) is the reference correct implementation.
+    fix pattern: filter previousOrderItems where unitPrice<=1, map to foodId strings.
