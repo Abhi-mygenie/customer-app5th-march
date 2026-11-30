@@ -1301,6 +1301,23 @@ const ReviewOrder = () => {
       .filter(ci => isAPS(ci.item))
       .reduce((s, ci) => s + (ci.quantity || 1), 0);
 
+    // BUG-2026-11-26-001-P6: in edit mode, also include APS items from previousOrderItems.
+    // previousOrderItems have no `aps` field (stripped by transformer); use unitPrice<=1 instead
+    // — same pattern as LandingPage.jsx RC-1.
+    const prevApsIds = isEditMode
+      ? (previousOrderItems || [])
+          .filter(pi => parseFloat(pi.unitPrice ?? pi.price) <= 1)
+          .map(pi => String(pi.foodId))
+          .filter(Boolean)
+      : [];
+    const prevApsCount = isEditMode
+      ? (previousOrderItems || [])
+          .filter(pi => parseFloat(pi.unitPrice ?? pi.price) <= 1)
+          .reduce((s, pi) => s + (pi.quantity || 1), 0)
+      : 0;
+    const finalApsPassFoodIds = [...apsPassFoodIds, ...prevApsIds].filter(Boolean);
+    const finalApsPassCount   = apsPassCount + prevApsCount;
+
     // BUG-2026-11-26-001-P2 gap: expected unit price per APS food ID at order time
     // = APS base (₹1) + customer-selected variations + customer-selected addons (per unit).
     // Passed to OrderSuccess so it can widen the APS mask threshold beyond ₹1.
@@ -1394,9 +1411,8 @@ const ReviewOrder = () => {
                 isPaid: true,
                 isEditedOrder: isEditMode,
                 billSummary,
-                apsItemFoodIds: apsPassFoodIds, // BUG-2026-11-26-001
-                apsCount: apsPassCount,
-                apsItemUnitPrices,              // BUG-2026-11-26-001-P2 gap B
+                apsItemFoodIds: finalApsPassFoodIds, // BUG-2026-11-26-001 P6
+                apsCount: finalApsPassCount,
                 displayTotal: roundedTotalDisplay,          // BUG-2026-11-26-001-P2
                 displayBillSummary: hasCartAPS ? { itemTotal: itemTotalDisplay, subtotal: finalSubtotalDisplay, grandTotal: roundedTotalDisplay, serviceCharge: serviceChargeDisplay, cgst: itemCgstDisplay, sgst: itemSgstDisplay, scCgst: scCgstDisplay, scSgst: scSgstDisplay } : null,
               }
@@ -1721,8 +1737,8 @@ const ReviewOrder = () => {
             items: buildOrderItems(cartItems),
             previousItems: buildPreviousItems(previousOrderItems, isEditMode),
             billSummary: buildBillSummary({ itemTotal, pointsDiscount, pointsToRedeem, couponDiscount, subtotalAfterDiscount, serviceCharge, finalSubtotal, itemCgst, itemSgst, scCgst, scSgst, finalCgst, finalSgst, finalVat, finalTotalTax, gstRate, vatRate, scGstRate, roundedTotal, hasRoundingDiff, totalToPay }),
-            apsItemFoodIds: apsPassFoodIds, // BUG-2026-11-26-001
-            apsCount: apsPassCount,
+            apsItemFoodIds: finalApsPassFoodIds, // BUG-2026-11-26-001 P6
+            apsCount: finalApsPassCount,
             apsItemUnitPrices,              // BUG-2026-11-26-001-P2 gap C
             displayTotal: roundedTotalDisplay,          // BUG-2026-11-26-001-P2
             displayBillSummary: hasCartAPS ? { itemTotal: itemTotalDisplay, subtotal: finalSubtotalDisplay, grandTotal: roundedTotalDisplay, serviceCharge: serviceChargeDisplay, cgst: itemCgstDisplay, sgst: itemSgstDisplay, scCgst: scCgstDisplay, scSgst: scSgstDisplay } : null,
@@ -1903,8 +1919,8 @@ const ReviewOrder = () => {
                 items: buildOrderItems(cartItems),
                 previousItems: buildPreviousItems(previousOrderItems, isEditMode),
                 billSummary: buildBillSummary({ itemTotal, pointsDiscount, pointsToRedeem, couponDiscount, subtotalAfterDiscount, serviceCharge, finalSubtotal, itemCgst, itemSgst, scCgst, scSgst, finalCgst, finalSgst, finalVat, finalTotalTax, gstRate, vatRate, scGstRate, roundedTotal, hasRoundingDiff, totalToPay }),
-                apsItemFoodIds: apsPassFoodIds, // BUG-2026-11-26-001
-                apsCount: apsPassCount,
+                apsItemFoodIds: finalApsPassFoodIds, // BUG-2026-11-26-001 P6
+                apsCount: finalApsPassCount,
                 apsItemUnitPrices,              // BUG-2026-11-26-001-P2 gap D
                 displayTotal: roundedTotalDisplay,          // BUG-2026-11-26-001-P2
                 displayBillSummary: hasCartAPS ? { itemTotal: itemTotalDisplay, subtotal: finalSubtotalDisplay, grandTotal: roundedTotalDisplay, serviceCharge: serviceChargeDisplay, cgst: itemCgstDisplay, sgst: itemSgstDisplay, scCgst: scCgstDisplay, scSgst: scSgstDisplay } : null,
@@ -1953,8 +1969,8 @@ const ReviewOrder = () => {
                 isEditedOrder: isEditMode,
                 items: buildOrderItems(cartItems),
                 previousItems: buildPreviousItems(previousOrderItems, isEditMode),
-                apsItemFoodIds: apsPassFoodIds, // BUG-2026-11-26-001
-                apsCount: apsPassCount,
+                apsItemFoodIds: finalApsPassFoodIds, // BUG-2026-11-26-001 P6
+                apsCount: finalApsPassCount,
                 apsItemUnitPrices,              // BUG-2026-11-26-001-P2 gap E
                 displayTotal: roundedTotalDisplay,          // BUG-2026-11-26-001-P2
                 displayBillSummary: hasCartAPS ? { itemTotal: itemTotalDisplay, subtotal: finalSubtotalDisplay, grandTotal: roundedTotalDisplay, serviceCharge: serviceChargeDisplay, cgst: itemCgstDisplay, sgst: itemSgstDisplay, scCgst: scCgstDisplay, scSgst: scSgstDisplay } : null,

@@ -3156,6 +3156,8 @@
   status: IMPLEMENTED
   status_note: >
     PHASE 1 ✅ PHASE 2 ✅ PHASE 3 ✅ QA-PASS (iter_40 12/12) PHASE 4 IMPLEMENTED QA-PENDING.
+    Phase 5 IMPLEMENTED QA-PENDING.
+    PHASE 6 IMPLEMENTED QA-PENDING (2026-11-30).
     Phase 1 (2026-11-26): Fix A/B/C. iter_36-38 PASS. Owner live smoke confirmed.
     Phase 2 (2026-11-26): 20 edits 7 files. apsUtils.js + isAPS() + display chain.
     Phase 3 (2026-11-26): GAP-1 CustomizeItemModal header + GAP-2 apsItemUnitPrices
@@ -3164,11 +3166,17 @@
     RC-2 APS mask now uses unit_price (api field, always 1 until waiter adjusts) instead
     of fullPrice. orderTransformer.ts + order.types.ts + OrderSuccess updated.
     RC-3 PreviousOrderItems.jsx APS check added (unitPrice<=1). Build PASS. QA PENDING.
-    Live POS probe: order 1578881, 56 items. unit_price=1 ALL unconfirmed APS.
-    unit_price=89 waiter-adjusted. food_details.aps NOT in order-details response.
+    Phase 5 (2026-11-27): liveHasAPS derived from live poll; real cgst/sgst from POS
+    total_gst_tax_amount; effBS selection fix. Build PASS. QA PENDING.
+    Phase 6 (2026-11-30): INV-2026-11-30-001 root cause confirmed. Two navigate-state
+    gaps fixed. E-1: ReviewOrder.jsx apsPassFoodIds extended to merge previousOrderItems
+    APS (unitPrice<=1) in edit mode — all 4 navigate call sites updated to
+    finalApsPassFoodIds/finalApsPassCount. E-2: MenuItems.jsx View Bill handler now
+    computes viewBillApsIds from previousOrderItems and passes apsItemFoodIds + apsCount.
+    Build PASS. QA PENDING.
   priority: P1
-  risk: MEDIUM
-  owner_action: 'QA (Role 4): run testing agent for Phase 4. See SESSION_HANDOVER_2026-11-27.md verification matrix.'
+  risk: HIGH
+  owner_action: 'QA (Role 4): run testing agent for Phase 6. See QA_HANDOVER_P6.md.'
   blocked_on: []
   sprint: null
   files: >
@@ -3179,7 +3187,8 @@
     frontend/src/pages/ReviewOrder.jsx · frontend/src/pages/OrderSuccess.jsx ·
     frontend/src/pages/LandingPage.jsx · frontend/src/api/transformers/orderTransformer.ts ·
     frontend/src/types/models/order.types.ts ·
-    frontend/src/components/PreviousOrderItems/PreviousOrderItems.jsx
+    frontend/src/components/PreviousOrderItems/PreviousOrderItems.jsx ·
+    frontend/src/pages/MenuItems.jsx
   artefacts: >
     INTAKE_DOC · QA_HANDOVER · INVESTIGATION_REPORT_P2 · INVESTIGATION_REPORT_P3 ·
     INVESTIGATION_REPORT_P4 · SESSION_HANDOVER_2026-11-26-P2 · SESSION_HANDOVER_2026-11-27

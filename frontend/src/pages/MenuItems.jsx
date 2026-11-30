@@ -280,7 +280,7 @@ const MenuItems = () => {
   }, []);
 
   // Cart functionality
-  const { addToCart, updateQuantity, getTotalQuantityForItem, cartItems, isEditMode, editingOrderId, clearCart, removeFromCart } = useCart(); // CR-2026-06-17-003 APP-11: added removeFromCart
+  const { addToCart, updateQuantity, getTotalQuantityForItem, cartItems, isEditMode, editingOrderId, clearCart, removeFromCart, previousOrderItems } = useCart(); // CR-2026-06-17-003 APP-11: added removeFromCart; BUG-2026-11-26-001-P6: added previousOrderItems
 
   // Get current time in seconds since midnight (updates every 60 seconds) - for item availability
   const currentTimeInSeconds = useCurrentTime();
@@ -849,13 +849,25 @@ const MenuItems = () => {
                 <div className="edit-mode-banner-buttons">
                   <button 
                     className="edit-mode-banner-view-bill"
-                    onClick={() => navigate(`/${restaurantId}/order-success`, {
-                      state: {
-                        orderData: {
-                          orderId: editingOrderId
+                    onClick={() => {
+                      // BUG-2026-11-26-001-P6: pass APS state so OrderSuccess masks ₹1 items correctly
+                      const viewBillApsIds = (previousOrderItems || [])
+                        .filter(pi => parseFloat(pi.unitPrice ?? pi.price) <= 1)
+                        .map(pi => String(pi.foodId))
+                        .filter(Boolean);
+                      const viewBillApsCount = (previousOrderItems || [])
+                        .filter(pi => parseFloat(pi.unitPrice ?? pi.price) <= 1)
+                        .reduce((s, pi) => s + (pi.quantity || 1), 0);
+                      navigate(`/${restaurantId}/order-success`, {
+                        state: {
+                          orderData: {
+                            orderId: editingOrderId,
+                            apsItemFoodIds: viewBillApsIds,
+                            apsCount: viewBillApsCount,
+                          }
                         }
-                      }
-                    })}
+                      });
+                    }}
                     data-testid="view-bill-btn"
                   >
                     View Bill
