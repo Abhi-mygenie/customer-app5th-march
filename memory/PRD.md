@@ -1,74 +1,56 @@
-# MyGenie Customer App — PRD & Deployment Record
+# MyGenie Customer App — PRD
 
-## Project Overview
-MyGenie Customer App — a React + FastAPI + MongoDB food ordering PWA.
-GitHub repo: https://github.com/Abhi-mygenie/customer-app5th-march (branch: main)
+## Source
+- Repo: https://github.com/Abhi-mygenie/customer-app5th-march (branch: main)
+- Deployed: 2026-11-30
 
 ## Architecture
-- **Frontend**: React (CRA + CRACO), TypeScript/JS, Tailwind CSS, shadcn/ui, React Query
-- **Backend**: FastAPI (Python), Motor (async MongoDB), JWT auth, rate limiting (slowapi)
-- **Database**: MongoDB (local: `mygenie` DB)
-- **External API**: MyGenie POS API at `https://preprod.mygenie.online/api/v1`
+- **Frontend**: React (TypeScript, CRA + CRACO), runs on port 3000
+- **Backend**: FastAPI (Python), runs on port 8001, DB: MongoDB (`mygenie`)
+- **Platform**: Emergent (Kubernetes pod), supervisor-managed services
 
-## Deployment Record
+## What Was Done
+1. Git-fetched repo directly into `/app` via `git reset --hard` (no code edits)
+2. Installed missing frontend packages via `yarn install` (react-icons, @tiptap/*, @dnd-kit/*, qrcode.react, file-saver, jszip, react-hot-toast, react-phone-number-input, react-select, @react-google-maps/api, etc.)
+3. Installed missing backend packages via `pip install -r requirements.txt` (slowapi, etc.)
+4. Wrote `backend/.env` with all required vars; CORS_ORIGINS set to preview URL (not `*` — server.py enforces this)
+5. Wrote `frontend/.env` with all required vars including REACT_APP_BACKEND_URL preserved
+6. Set secrets via Emergent secrets panel: GOOGLE_MAPS_API_KEY, REACT_APP_GOOGLE_MAPS_API_KEY, JWT_SECRET, MYGENIE_API_URL, etc.
+7. Memory dir verified fully in sync with remote (no diff on `memory/`)
+8. Only platform divergence: `.emergent/cron/webhook-crons` JOB_ID (pod-local, expected)
 
-### 2026-11-27 — Full sync to GitHub main (136 commits)
-- Pulled latest from `github.com/Abhi-mygenie/customer-app5th-march` (main)
-- Latest commit: `0463499` — BUG-2026-11-27-002 + BUG-2026-11-27-003
-- Both services running: backend (`/api/healthz` → `{ok:true,mongo:up}`), frontend (webpack compiled)
-- All env vars configured; Google Maps keys set via secrets panel
-- Memory dir fully synced: 650 files
+## Platform-Preserved Files
+- `/app/.emergent/emergent.yml` — `env_image_name` (same in repo)
+- `/app/frontend/.env` — `REACT_APP_BACKEND_URL` preserved
+- `/app/backend/.env` — `MONGO_URL` preserved
+- `.emergent/cron/webhook-crons` — JOB_ID is pod-specific, not overwritten
 
-### 2026-11-26 — Initial deployment
-- Initial clone and env setup
+## Env Keys (all set)
+### Backend
+- `MONGO_URL` — platform-managed (mongodb://localhost:27017)
+- `DB_NAME` — mygenie
+- `CORS_ORIGINS` — preview URL
+- `MYGENIE_API_URL` — https://preprod.mygenie.online/api/v1
+- `JWT_SECRET` — set via secrets panel
+- `GOOGLE_MAPS_API_KEY` — set via secrets panel
+- `MYGENIE_POS_LOGIN_PHONE` — +919579504871
+- `MYGENIE_POS_LOGIN_PASSWORD` — Qplazm@10
 
-## Environment Variables
+### Frontend
+- `REACT_APP_BACKEND_URL` — platform-managed
+- `WDS_SOCKET_PORT` — 443
+- `ENABLE_HEALTH_CHECK` — false
+- `REACT_APP_IMAGE_BASE_URL` — https://preprod.mygenie.online
+- `REACT_APP_API_BASE_URL` — https://preprod.mygenie.online/api/v1
+- `REACT_APP_LOGIN_PHONE` — +919579504871
+- `REACT_APP_LOGIN_PASSWORD` — Qplazm@10
+- `REACT_APP_CRM_URL` — https://crm.mygenie.online/api
+- `REACT_APP_CRM_API_VERSION` — v2
+- `REACT_APP_GOOGLE_MAPS_API_KEY` — set via secrets panel
+- `MYGENIE_POS_LOGIN_PHONE` / `MYGENIE_POS_LOGIN_PASSWORD` — set
 
-### Backend (`/app/backend/.env`)
-| Key | Value |
-|-----|-------|
-| MONGO_URL | mongodb://localhost:27017 (local) |
-| DB_NAME | mygenie |
-| CORS_ORIGINS | https://mygenie-cust-app--1pyw3491.preview.emergentagent.com |
-| MYGENIE_API_URL | https://preprod.mygenie.online/api/v1 |
-| GOOGLE_MAPS_API_KEY | set via secrets panel |
-| JWT_SECRET | set via secrets panel |
-| MYGENIE_POS_LOGIN_PHONE | +919579504871 |
-| MYGENIE_POS_LOGIN_PASSWORD | Qplazm@10 |
-
-### Frontend (`/app/frontend/.env`)
-| Key | Value |
-|-----|-------|
-| REACT_APP_BACKEND_URL | https://mygenie-cust-app--1pyw3491.preview.emergentagent.com |
-| REACT_APP_IMAGE_BASE_URL | https://preprod.mygenie.online |
-| REACT_APP_API_BASE_URL | https://preprod.mygenie.online/api/v1 |
-| REACT_APP_LOGIN_PHONE | +919579504871 |
-| REACT_APP_LOGIN_PASSWORD | Qplazm@10 |
-| REACT_APP_CRM_URL | https://crm.mygenie.online/api |
-| REACT_APP_GOOGLE_MAPS_API_KEY | set via secrets panel |
-| REACT_APP_CRM_API_VERSION | v2 |
-| WDS_SOCKET_PORT | 443 |
-| ENABLE_HEALTH_CHECK | false |
-
-## Recent Bugs Fixed (from GitHub history)
-- **BUG-2026-11-27-002** (P2/LOW): Item banner repeat tap — `MenuItems.jsx` deep-link guard
-- **BUG-2026-11-27-003** (P1/MEDIUM): Transferred orders missing on OrderSuccess — `orderService.ts` + `OrderSuccess.jsx`
-- **BUG-2026-11-27-001**: Category deep-link from landing page (station-reset effect clobbering)
-- **CR-2026-11-26-001 V3**: Various UI/UX improvements
-
-## Core Features
-- QR-code based table ordering
-- Menu browsing by category
-- Cart management with item customization
-- Order placement and tracking
-- Order success page with transferred orders
-- Admin panel (banner/page management)
-- Delivery address with Google Maps
-- CRM integration
-
-## Backlog / Next Tasks
-- P0: Verify Google Maps flow with live API key
-- P0: Test customer login flow end-to-end
-- P1: Deploy to production (stable public URL)
-- P1: Verify CRM integration endpoints
-- P2: Push latest fixes back to GitHub after any new changes
+## Backlog / Next Steps
+- P0: Provide outlet/restaurant ID in URL to load a real menu (currently shows "18march" placeholder)
+- P1: Verify POS login flow end-to-end against preprod.mygenie.online
+- P1: Test Google Maps delivery address flow with real key
+- P2: Deploy to production when ready
