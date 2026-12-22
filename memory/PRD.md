@@ -54,3 +54,7 @@
 - P1: Verify POS login flow end-to-end against preprod.mygenie.online
 - P1: Test Google Maps delivery address flow with real key
 - P2: Deploy to production when ready
+
+## 2026-12-22 — BUG-2026-12-22-001 (IMPLEMENTED, on branch 20261222-092833, not main)
+- View Cart TDZ crash fixed: `showPaymentSelector` moved below `roundedTotal` in ReviewOrder.jsx. yarn build PASS; 510 review-order renders with payment selector.
+- Pending: owner test, QA (ST-5/6/7), POS login secrets rejected (401) blocking order placement.

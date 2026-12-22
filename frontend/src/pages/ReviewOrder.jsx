@@ -557,9 +557,6 @@ const ReviewOrder = () => {
     return onlinePaymentDinein; // Default to dinein setting
   }, [hasRazorpayKey, scannedOrderType, onlinePaymentDinein, onlinePaymentTakeaway, onlinePaymentDelivery]);
   
-  // BUG-2026-10-25-001: no payment choice needed when nothing to pay
-  const showPaymentSelector = onlinePaymentEnabled && codEnabled && roundedTotal > 0;
-  
   // Set default payment method based on available options
   useEffect(() => {
     if (onlinePaymentEnabled && !codEnabled) {
@@ -838,6 +835,9 @@ const ReviewOrder = () => {
   const isRoundingEnabled = restaurant?.total_round === 'Yes';
   const roundedTotal = isRoundingEnabled ? Math.ceil(totalToPay) : totalToPay;
   const hasRoundingDiff = isRoundingEnabled && roundedTotal !== totalToPay;
+  // BUG-2026-10-25-001: no payment choice needed when nothing to pay
+  // BUG-2026-12-22-001: declared after roundedTotal (was L561 → TDZ crash on render)
+  const showPaymentSelector = onlinePaymentEnabled && codEnabled && roundedTotal > 0;
   // ROUND_UP_PAYLOAD_GAP fix — positive round-off amount (roundedTotal - totalToPay),
   // 0 when round-off is disabled. Threaded into place/update order payloads as `round_up`.
   const roundUpAmount = isRoundingEnabled

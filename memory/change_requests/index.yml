@@ -3485,3 +3485,54 @@
     from navigate state apsItemFoodIds. Any path that navigates without it disables the
     mask. LandingPage.jsx (RC-1 pattern) is the reference correct implementation.
     fix pattern: filter previousOrderItems where unitPrice<=1, map to foodId strings.
+- id: INV-2026-12-22-001
+  type: INV
+  title: 'ReviewOrder crashes on View Cart — roundedTotal read before declaration (TDZ), L561 vs L839'
+  status: CLOSED
+  status_note: >
+    Investigation complete 2026-12-22 (Role 6). Root cause confirmed HIGH confidence. FE.
+    showPaymentSelector (L561, from BUG-2026-10-25-001 E-1) reads roundedTotal declared at L839.
+    Led to BUG-2026-12-22-001.
+  priority: P1
+  risk: CRITICAL
+  owner_action: none — see BUG-2026-12-22-001
+  blocked_on: []
+  sprint: null
+  files: frontend/src/pages/ReviewOrder.jsx:561,839
+  artefacts: INVESTIGATION_REPORT
+  registered: '2026-12-22'
+  last_updated: '2026-12-22'
+  related:
+  - BUG-2026-12-22-001
+  - BUG-2026-10-25-001
+  code_markers: false
+  money_path: true
+  closed: '2026-12-22'
+  notes: >
+    Report: change_requests/INV-2026-12-22-001-reviewOrder-roundedTotal-TDZ.md
+- id: BUG-2026-12-22-001
+  type: BUG
+  title: 'View Cart crashes review-order page — "can''t access lexical declaration roundedTotal before initialization" (restaurant 510, preview/dev build)'
+  status: IMPLEMENTED
+  status_note: >
+    Registered 2026-12-22 (Intake Role 1). Regression from BUG-2026-10-25-001 E-1. Root cause known
+    (INV-2026-12-22-001). IMPACT_ANALYSIS written 2026-12-22 (Role 2): single file/line, only TDZ in file, Option A recommended. IMPLEMENTATION_PLAN written 2026-12-22 — Option A approved by owner (E-1 remove L561, E-2 re-declare after L840). Owner approved implementation 2026-12-22. Role 3 IMPLEMENTED 2026-12-22 (E-1 + E-2, 1 file, +3/-3); TDZ scan zero; yarn build PASS; browser check on 510 renders review-order with payment selector. Branch 20261222-092833 (NOT main) — owner to test before merge. Unverified: behaviour on a production build (likely silent
+    hidden payment selector).
+  priority: P1
+  risk: CRITICAL
+  owner_action: 'Owner test on preview (restaurant 510) before merge to main; POS login secrets currently rejected (401) — blocks order placement tests'
+  blocked_on: []
+  sprint: null
+  files: frontend/src/pages/ReviewOrder.jsx:838-840
+  artefacts: INTAKE_DOC, IMPACT_ANALYSIS, IMPLEMENTATION_PLAN, QA_HANDOVER
+  registered: '2026-12-22'
+  last_updated: '2026-12-22'
+  related:
+  - INV-2026-12-22-001
+  - BUG-2026-10-25-001
+  code_markers: true
+  money_path: true
+  closed: null
+  notes: >
+    Fix direction (Planning to decide): declare showPaymentSelector after roundedTotal, preserving the
+    zero-amount behaviour of BUG-2026-10-25-001.
