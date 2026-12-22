@@ -47,7 +47,7 @@ const DeliveryAddress = () => {
   const navigate = useNavigate();
   const { restaurantId } = useParams();
   const { crmToken, isCustomer, user, setRestaurantScope } = useAuth();
-  const { setDeliveryAddress, setDeliveryCharge, getTotalPrice } = useCart(); // BUG-2026-02-XX-001 — getTotalPrice added
+  const { setDeliveryAddress, setDeliveryCharge } = useCart(); // CR-2026-12-19-001: getTotalPrice removed (amount ignored at step 1)
   const { primaryColor, buttonTextColor } = useRestaurantConfig();
 
   // Google Maps loader
@@ -317,7 +317,7 @@ const DeliveryAddress = () => {
             destination_lat: String(lat),
             destination_lng: String(lng),
             restaurant_id: String(restaurantId),
-            order_value: String(getTotalPrice() || 0), // BUG-2026-02-XX-001 — pass actual cart total so distance API returns correct shipping_charge
+            ignore_order_amount: 1, // CR-2026-12-19-001: step 1 validates distance only; amount checked on ReviewOrder
           }),
         });
         const data = await res.json();
@@ -328,7 +328,7 @@ const DeliveryAddress = () => {
         setDistanceLoading(false);
       }
     }, 500);
-  }, [restaurantId, getTotalPrice]); // BUG-2026-02-XX-001 — getTotalPrice added to deps so re-check fires on cart change
+  }, [restaurantId]); // CR-2026-12-19-001: cart total no longer part of step-1 check
 
   // Cleanup timers
   useEffect(() => {
@@ -637,6 +637,11 @@ const DeliveryAddress = () => {
   const isDeliverable = distanceResult?.shipping_status === 'Yes';
   const isNotDeliverable = distanceResult?.shipping_status === 'No';
   const isDistanceError = distanceResult?.shipping_status === 'Error';
+  // CR-2026-12-19-001: only an out-of-range result is "not available to this location"
+  const isOutOfRange = isNotDeliverable && (
+    distanceResult?.delivery_unavailable_reason === 'distance_not_serviceable' ||
+    distanceResult?.delivery_area_available === false
+  );
   const selectedAddress = addresses.find(a => a.id === selectedId);
   const displayAddress = selectedAddress
     ? [selectedAddress.house, selectedAddress.address, selectedAddress.city].filter(Boolean).join(', ')
@@ -650,14 +655,7 @@ const DeliveryAddress = () => {
   // mis-read as a chosen delivery location.
   const hasActiveAddress = Boolean(selectedId) || Boolean(reverseAddress);
 
-  // BUG-2026-02-XX-001 R1: Re-check delivery charge when cart total changes after address load.
-  // cartTotal drives this effect; checkDistance already handles the 500ms debounce internally.
-  const cartTotal = getTotalPrice();
-  useEffect(() => {
-    if (!markerPos || !hasActiveAddress) return;
-    checkDistance(markerPos.lat, markerPos.lng);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cartTotal]); // intentional: only cartTotal; address/marker changes already trigger via their own handlers
+  // CR-2026-12-19-001: BUG-2026-02-XX-001 R1 cart-total re-check removed — step 1 ignores order amount
 
   // Empty-hero state: no saved addresses, no active selection/reverse address,
   // and the form isn't open. In this state we hide the map (Shoghi fallback
@@ -796,28 +794,44 @@ const DeliveryAddress = () => {
         {isDeliverable && !distanceLoading && (
           <div className="da-distance-ok" data-testid="distance-ok">
             <MdOutlineDeliveryDining className="da-distance-icon" />
-            <span className="da-distance-charge">
-              {distanceResult.shipping_charge > 0
-                ? `Delivery: ₹${distanceResult.shipping_charge}`
-                : 'Free Delivery'}
-            </span>
-            <span className="da-distance-dot">•</span>
-            <span className="da-distance-time">{distanceResult.shipping_time}</span>
+            {/* CR-2026-12-19-001 D2: no amount at step 1 — final charge confirmed on ReviewOrder */}
+            <span className="da-distance-charge">Deliverable</span>
             <span className="da-distance-dot">•</span>
             <span className="da-distance-km">{distanceResult.distance}</span>
+            <span className="da-distance-dot">•</span>
+            <span className="da-distance-time">{distanceResult.shipping_time}</span>
+            <div className="da-distance-no-hint" data-testid="distance-charge-hint">
+              Delivery charge confirmed at checkout
+            </div>
           </div>
         )}
         {isNotDeliverable && !distanceLoading && (
           <div className="da-distance-no" data-testid="distance-not-available">
-            <div>Delivery not available to this location ({distanceResult.distance})</div>
-            <div className="da-distance-no-hint" data-testid="distance-not-available-hint">
-              Please choose another address closer to the restaurant.
-            </div>
+            {isOutOfRange ? (
+              <>
+                <div>Delivery not available to this location ({distanceResult.distance})</div>
+                <div className="da-distance-no-hint" data-testid="distance-not-available-hint">
+                  Please choose another address closer to the restaurant.
+                </div>
+              </>
+            ) : (
+              <div>Delivery isn't available for this address right now.</div>
+            )}
           </div>
         )}
         {isDistanceError && !distanceLoading && (
           <div className="da-distance-error" data-testid="distance-error">
             Unable to check delivery. Please try again.
+            {/* CR-2026-12-19-001 D3: retry on error */}
+            <button
+              type="button"
+              className="da-distance-retry-btn"
+              onClick={() => markerPos && checkDistance(markerPos.lat, markerPos.lng)}
+              style={{ marginLeft: 8, color: primaryColor, background: 'none', border: 'none', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+              data-testid="distance-retry-btn"
+            >
+              Retry
+            </button>
           </div>
         )}
       </div>
@@ -1027,7 +1041,7 @@ const DeliveryAddress = () => {
       <div className="da-continue-wrapper">
         {(() => {
           const isContinueDisabled =
-            distanceLoading || isNotDeliverable || (!selectedId && !reverseAddress);
+            distanceLoading || isNotDeliverable || isDistanceError || (!selectedId && !reverseAddress); // CR-2026-12-19-001 D3
           return (
             <button
               className="da-continue-btn"

@@ -3536,3 +3536,62 @@
   notes: >
     Fix direction (Planning to decide): declare showPaymentSelector after roundedTotal, preserving the
     zero-amount behaviour of BUG-2026-10-25-001.
+
+- id: INV-2026-12-19-001
+  type: INV
+  title: 'Restaurant 505 — "Delivery not available (1.67 km)" for in-range address: min-order block shown as out-of-area on DeliveryAddress'
+  status: CLOSED
+  status_note: >
+    Investigation complete 2026-12-19 (Role 6). Root cause HIGH: DeliveryAddress runs before menu so
+    order_value=0; tier 0–5 km min ₹100 → API minimum_order_not_met (delivery_area_available true);
+    FE reads only shipping_status. Led to CR-2026-12-19-001.
+  priority: P1
+  risk: HIGH
+  owner_action: none — led to CR-2026-12-19-001
+  blocked_on: []
+  sprint: null
+  files: 'frontend/src/pages/DeliveryAddress.jsx · frontend/src/pages/ReviewOrder.jsx'
+  artefacts: INVESTIGATION_REPORT
+  registered: '2026-12-19'
+  last_updated: '2026-12-19'
+  related:
+  - CR-2026-12-19-001
+  - BUG-2026-02-XX-001
+  code_markers: false
+  money_path: false
+  closed: '2026-12-19'
+  notes: >
+    Side finding: ReviewOrder ignores shipping_status No — min order not enforced at checkout.
+
+- id: CR-2026-12-19-001
+  type: CR
+  title: 'Two-stage delivery validation — distance-only (ignore_order_amount=1) on DeliveryAddress; distance + cart value on ReviewOrder with order blocking + min-order message'
+  status: IMPLEMENTED
+  status_note: >
+    IMPLEMENTED 2026-12-19 (Role 3). DeliveryAddress A1–A5 (ignore_order_amount=1, reason-aware UI,
+    D2 copy, D3 retry/block). ReviewOrder B1–B7 (runDeliveryCheck on gross itemTotal prev+new, 10s timeout,
+    banner min_order/not_serviceable/no_address/error+Retry, button gate, final check on tap before dispatch).
+    ReviewOrder.css banner styles. Build PASS. Mapping self-test 9/9 PASS vs live preprod. Browser self-test
+    not possible (CRM OTP) — QA to run V1–V13. Next: QA (Role 4).
+  priority: P1
+  risk: CRITICAL
+  owner_action: 'QA (Role 4) per QA_HANDOVER.md'
+  blocked_on: []
+  sprint: null
+  files: 'frontend/src/pages/DeliveryAddress.jsx · frontend/src/pages/ReviewOrder.jsx · frontend/src/pages/ReviewOrder.css'
+  artefacts: INTAKE, IMPACT_ANALYSIS, IMPLEMENTATION_PLAN, QA_HANDOVER
+  registered: '2026-12-19'
+  last_updated: '2026-12-19'
+  related:
+  - INV-2026-12-19-001
+  - BUG-2026-02-XX-001
+  - CR-2026-09-12-013
+  - CR-2026-06-17-004
+  - BUG-2026-10-12-004
+  - CR-2026-11-25-003
+  code_markers: true
+  money_path: true
+  closed: null
+  notes: >
+    Partially supersedes BUG-2026-02-XX-001 R1 (cart total on DeliveryAddress). ReviewOrder.jsx is a
+    Part B §6.1 hotspot — owner approval required before implementation.

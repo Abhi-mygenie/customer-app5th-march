@@ -320,6 +320,9 @@ const ReviewOrder = () => {
   // Used to detect network-loss scenarios where order may have reached server but no response came back.
   const orderDispatchedRef = useRef(false);
   const deliveryChargeTimerRef = useRef(null); // BUG-2026-02-XX-001 Plan R3: debounce for cart-change delivery re-check
+  // CR-2026-12-19-001 B1: delivery eligibility gate state + stale-response guard
+  const [deliveryCheck, setDeliveryCheck] = useState({ status: 'idle', requiredMin: null, shortfall: 0 });
+  const deliveryCheckSeqRef = useRef(0);
 
   // Countdown state for empty-cart redirect
   const [countdown, setCountdown] = useState(10);
@@ -900,51 +903,72 @@ const ReviewOrder = () => {
     fetchToken();
   }, []); // Only run once on mount
 
-  // BUG-2026-02-XX-001 Plan R3: Re-check delivery charge whenever cart total (subtotal) changes.
-  // Extends R2 (mount-only fix) to also cover cart modifications while already on ReviewOrder.
-  // Guards at the top ensure the API only fires for delivery orders with a valid saved address;
-  // all other order types hit the first guard and return immediately — zero API calls.
+  // CR-2026-12-19-001 B2: full delivery check (distance + gross itemTotal, D1/Q5). Returns final status.
+  const runDeliveryCheck = async () => {
+    const seq = ++deliveryCheckSeqRef.current;
+    const apply = (next) => {
+      if (seq === deliveryCheckSeqRef.current) setDeliveryCheck(next);
+      return next.status;
+    };
+    if (!deliveryAddress?.latitude || !deliveryAddress?.longitude) {
+      return apply({ status: 'no_address', requiredMin: null, shortfall: 0 }); // D4
+    }
+    setDeliveryCheck(prev => ({ ...prev, status: 'checking' }));
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    try {
+      const MANAGE_BASE_URL = process.env.REACT_APP_IMAGE_BASE_URL || 'https://manage.mygenie.online';
+      const res = await fetch(`${MANAGE_BASE_URL}/api/v1/config/distance-api-new`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          destination_lat: String(deliveryAddress.latitude),
+          destination_lng: String(deliveryAddress.longitude),
+          restaurant_id: String(restaurantId),
+          order_value: String(itemTotal || 0),
+        }),
+      });
+      const data = await res.json();
+      if (data?.shipping_status === 'Yes') {
+        if (seq === deliveryCheckSeqRef.current) setDeliveryCharge(parseFloat(data.shipping_charge) || 0);
+        return apply({ status: 'ok', requiredMin: data.required_min_order_value ?? null, shortfall: 0 });
+      }
+      if (data?.delivery_unavailable_reason === 'minimum_order_not_met') {
+        const requiredMin = parseFloat(data.required_min_order_value) || 0;
+        return apply({ status: 'min_order', requiredMin, shortfall: Math.max(0, requiredMin - (itemTotal || 0)) });
+      }
+      if (data?.delivery_unavailable_reason === 'distance_not_serviceable' || data?.delivery_area_available === false) {
+        return apply({ status: 'not_serviceable', requiredMin: null, shortfall: 0 });
+      }
+      return apply({ status: 'error', requiredMin: null, shortfall: 0 });
+    } catch {
+      return apply({ status: 'error', requiredMin: null, shortfall: 0 }); // Q2: block on failure/timeout
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  };
+
+  // BUG-2026-02-XX-001 Plan R3 (extended by CR-2026-12-19-001 B3): re-check on order total / address change.
+  // Non-delivery order types return immediately — zero API calls.
   useEffect(() => {
     if (scannedOrderType !== 'delivery') return;
-    if (!deliveryAddress?.latitude || !deliveryAddress?.longitude) return;
     if (!restaurantId) return;
 
     if (deliveryChargeTimerRef.current) clearTimeout(deliveryChargeTimerRef.current);
-
-    deliveryChargeTimerRef.current = setTimeout(async () => {
-      try {
-        const MANAGE_BASE_URL = process.env.REACT_APP_IMAGE_BASE_URL || 'https://manage.mygenie.online';
-        const res = await fetch(`${MANAGE_BASE_URL}/api/v1/config/distance-api-new`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            destination_lat: String(deliveryAddress.latitude),
-            destination_lng: String(deliveryAddress.longitude),
-            restaurant_id: String(restaurantId),
-            order_value: String(subtotal || 0),
-          }),
-        });
-        const data = await res.json();
-        if (data?.shipping_status === 'Yes') {
-          setDeliveryCharge(parseFloat(data.shipping_charge) || 0);
-        }
-      } catch {
-        // Silent fail — stale charge is shown; order flow must not be blocked
-      }
-    }, 500);
+    setDeliveryCheck(prev => ({ ...prev, status: 'checking' }));
+    deliveryChargeTimerRef.current = setTimeout(runDeliveryCheck, 500);
 
     return () => {
       if (deliveryChargeTimerRef.current) clearTimeout(deliveryChargeTimerRef.current);
     };
-  // BUG-2026-02-XX-001 Plan R5: added scannedOrderType to dep array.
-  // useScannedTable initialises scannedTable as null (useState(null)) and loads from sessionStorage
-  // inside its own useEffect — so scannedOrderType is null on the very first render of ReviewOrder.
-  // On fresh mount the effect fires, guard "scannedOrderType !== 'delivery'" blocks it (null !== 'delivery'),
-  // then useScannedTable's effect sets scannedOrderType to 'delivery', but subtotal and deliveryAddress
-  // are unchanged so the effect never re-fires — leaving a stale delivery charge.
-  // Adding scannedOrderType ensures the effect re-fires when it transitions null → 'delivery'.
+  // BUG-2026-02-XX-001 Plan R5: scannedOrderType in deps (null → 'delivery' transition on mount).
+  // CR-2026-12-19-001: subtotal → itemTotal (previous + new items, gross).
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subtotal, deliveryAddress, scannedOrderType]); // BUG-2026-02-XX-001 Plan R5
+  }, [itemTotal, deliveryAddress, scannedOrderType]);
+
+  // CR-2026-12-19-001 B4: delivery orders can only be placed after a passing check
+  const deliveryBlocked = scannedOrderType === 'delivery' && deliveryCheck.status !== 'ok';
 
   // Auto-redirect if cart is empty — counts down 10→0 then goes to LandingPage
   useEffect(() => {
@@ -1291,6 +1315,16 @@ const ReviewOrder = () => {
     if (isPlacingOrderRef.current) return;
     isPlacingOrderRef.current = true;
     orderDispatchedRef.current = false; // Reset dispatch tracker for this attempt
+
+    // CR-2026-12-19-001 B7 (Q6): final delivery check before any placeOrder / Razorpay dispatch
+    if (scannedOrderType === 'delivery') {
+      if (deliveryChargeTimerRef.current) clearTimeout(deliveryChargeTimerRef.current);
+      const finalStatus = await runDeliveryCheck();
+      if (finalStatus !== 'ok') {
+        isPlacingOrderRef.current = false;
+        return;
+      }
+    }
 
     // BUG-2026-11-26-001-P2: APS capture — use isAPS helper (before clearCart())
     const apsPassFoodIds = cartItems
@@ -2510,14 +2544,44 @@ const ReviewOrder = () => {
             />
           )}
           
+          {/* CR-2026-12-19-001 B5: delivery eligibility banner */}
+          {scannedOrderType === 'delivery' && deliveryCheck.status !== 'ok' && deliveryCheck.status !== 'idle' && (
+            <div className={`delivery-check-banner delivery-check-${deliveryCheck.status}`} data-testid="delivery-check-banner">
+              {deliveryCheck.status === 'checking' && <span data-testid="delivery-check-checking">Checking delivery…</span>}
+              {deliveryCheck.status === 'min_order' && (
+                <span data-testid="delivery-check-min-order">
+                  Minimum order ₹{deliveryCheck.requiredMin} for delivery to this address. Add ₹{deliveryCheck.shortfall.toFixed(2).replace(/\.00$/, '')} more.
+                </span>
+              )}
+              {deliveryCheck.status === 'not_serviceable' && (
+                <span data-testid="delivery-check-not-serviceable">Delivery isn't available to this address.</span>
+              )}
+              {deliveryCheck.status === 'no_address' && (
+                <button type="button" className="delivery-check-link" onClick={() => navigate(`/${restaurantId}/delivery-address`)} data-testid="delivery-check-select-address-btn">
+                  Select a delivery address
+                </button>
+              )}
+              {deliveryCheck.status === 'error' && (
+                <>
+                  <span data-testid="delivery-check-error">Couldn't confirm delivery. Please retry.</span>
+                  <button type="button" className="delivery-check-link" onClick={runDeliveryCheck} data-testid="delivery-check-retry-btn">
+                    Retry
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Place Order Button */}
           <button
             className="review-order-place-btn"
             onClick={handlePlaceOrder}
-            disabled={totalItems === 0 || isPlacingOrder || isLoadingToken}
+            disabled={totalItems === 0 || isPlacingOrder || isLoadingToken || deliveryBlocked}
             data-testid="place-order-btn"
           >
-            {isPlacingOrder 
+            {scannedOrderType === 'delivery' && deliveryCheck.status === 'checking' && !isPlacingOrder
+              ? 'Checking delivery…' // CR-2026-12-19-001 B6
+              : isPlacingOrder 
               ? (isEditMode ? 'Updating Order...' : 'Placing Order...') 
               : (isEditMode 
                   ? 'Update Order'  // BUG-2026-11-27-001: no price on Update Order button (APS unconfirmed)
