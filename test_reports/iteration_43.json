@@ -1,0 +1,18 @@
+{
+  "summary": "READ-ONLY verification of backend connected to the user's UAT MongoDB. Backend starts cleanly (supervisor RUNNING, no startup errors). Through REACT_APP_BACKEND_URL: GET /api/ returns {message: Customer App API}, GET /api/healthz returns {ok:true, mongo:up}, and the DB-backed GETs (/api/status, /api/config/{364,618,698} which are real stored UAT config docs, /api/config/<missing id> default path, /api/dietary-tags/available, /api/dietary-tags/364, /api/auth/me without a token giving 401/403, /api/docs/*) all return without 5xx and without _id leaking. 12/12 pytest passed. A direct motor probe (read only) showed 34 collections (customer_app_config=18, users=54, customers=10529). Frontend: /, /364, /364/menu and /login load with no page errors and no dev overlay. The landing page calls /api/config/478 and the menu page renders the real menu for Nirwanderers Cafe (364) from preprod.mygenie.online. All /api calls the frontend made returned 200. No writes were done: no POST/PUT/DELETE calls and no login attempts.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_uat_db_readonly.py", "/app/backend/tests/uat_readonly_probe.py", "/app/test_reports/pytest/pytest_uat_readonly.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "uvicorn WatchFiles watches /app/backend including tests/, so adding or editing test files reloads the backend. This is minor and only affects dev.",
+    "MyGenie login and the Maps key were not tested because they are placeholders, as stated in the request."
+  ],
+  "updated_files": ["/app/backend/tests/test_uat_db_readonly.py", "/app/backend/tests/uat_readonly_probe.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "None. /app/memory/test_credentials.md is empty; no auth flows were tested.",
+  "seed_data_creation": "None. Strictly read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The DB is the user's UAT data, so never write to it. Real restaurant_ids with stored config: 364, 618, 698. The default landing page uses restaurant 478. Run the read-only suite with: pytest tests/test_uat_db_readonly.py -p no:cacheprovider"
+}
